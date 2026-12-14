@@ -14,7 +14,7 @@ class TeamPolicy < ApplicationPolicy
   end
 
   def edit?
-    new? && record.organisation == user.organisation
+    new? && record.instance_of?(Team) && record.organisation == user.organisation
   end
 
   def update?
@@ -22,6 +22,6 @@ class TeamPolicy < ApplicationPolicy
   end
 
   def destroy?
-    new? && record.organisation == user.organisation
+    new? && record.instance_of?(Team) && record.organisation == user.organisation
   end
 end

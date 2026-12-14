@@ -28,7 +28,6 @@ Rails.application.routes.draw do
         post :import_do
 
         get :logs
-        get :activity
         get :details
         get :icalendar
         get :related_tables, as: :related
@@ -67,7 +66,6 @@ Rails.application.routes.draw do
     resources :organisations, only: %i[show edit update]
     resources :teams, except: %i[index show]
     resources :values
-    resources :blobs, only: [:new, :create]
 
     controller :pages do
       get :a_propos, to: 'pages#a_propos'

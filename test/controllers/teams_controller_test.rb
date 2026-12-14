@@ -47,4 +47,19 @@ class TeamsControllerTest < ActionDispatch::IntegrationTest
     end
     assert_redirected_to users_url
   end
+
+  test "should only attach filters belonging to current organisation" do
+    own_filter = filters(:doliprane)
+    other_filter = Filter.create!(name: "Externe", table: tables(:interventions), user_id: users(:user_proriétaire).id)
+
+    patch team_url(id: @team.slug), params: {
+      team: {
+        name: @team.name,
+        filter_ids: [own_filter.id, other_filter.id]
+      }
+    }
+
+    assert_redirected_to users_url
+    assert_equal [own_filter.id], @team.reload.filters.pluck(:id)
+  end
 end

@@ -14,7 +14,7 @@ class FilterPolicy < ApplicationPolicy
   end
 
   def show?
-    user && record.table.organisation.users.pluck(:id).include?(user.id)
+    user && record.instance_of?(Filter) && record.table.organisation.users.exists?(id: user.id)
   end
 
   def create?
@@ -22,7 +22,7 @@ class FilterPolicy < ApplicationPolicy
   end
   
   def edit?
-    index? && record.table.organisation.users.pluck(:id).include?(user.id) && (!(user.compte_démo?) || Rails.env.development?)
+    index? && record.instance_of?(Filter) && record.table.organisation.users.exists?(id: user.id) && (!(user.compte_démo?) || Rails.env.development?)
   end
 
   def update?

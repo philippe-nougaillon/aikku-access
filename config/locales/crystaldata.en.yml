@@ -218,7 +218,9 @@ en:
       updated: "Team successfully modified."
     user:
       demo_not_authorized: "You are not allowed to carry out this action with the demonstration account.Please create an account to get all features."
+      destroyed: "User successfully deleted."
       not_authorized: "You are not allowed to perform this action."
+      updated: "User successfully updated."
     value:
       ajoutées: "added"
       modifiées: "updated"

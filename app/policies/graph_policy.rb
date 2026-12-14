@@ -10,7 +10,7 @@ class GraphPolicy < ApplicationPolicy
   end
 
   def show?
-    index? && record.organisation == user.organisation
+    index? && record.instance_of?(Graph) && record.organisation == user.organisation
   end
 
   def new?

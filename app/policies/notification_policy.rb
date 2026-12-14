@@ -18,7 +18,7 @@ class NotificationPolicy < ApplicationPolicy
   end
   
   def edit?
-    index? && record.organisation.users.pluck(:id).include?(user.id)
+    index? && record.instance_of?(Notification) && record.organisation.users.exists?(id: user.id)
   end
 
   def update?
@@ -26,6 +26,6 @@ class NotificationPolicy < ApplicationPolicy
   end
 
   def destroy?
-    index? && record.organisation.users.pluck(:id).include?(user.id) && (!(user.compte_démo?) || Rails.env.development?)
+    index? && record.instance_of?(Notification) && record.organisation.users.exists?(id: user.id) && (!(user.compte_démo?) || Rails.env.development?)
   end
 end

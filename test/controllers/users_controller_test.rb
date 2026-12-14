@@ -29,5 +29,6 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_redirected_to root_path
+    assert_equal I18n.t("notice.user.destroyed"), flash[:notice]
   end
 end

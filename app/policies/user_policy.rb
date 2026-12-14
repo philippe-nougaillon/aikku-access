@@ -10,7 +10,7 @@ class UserPolicy < ApplicationPolicy
   end
 
   def show?
-    index? && record.organisation == user.organisation
+    index? && record.instance_of?(User) && record.organisation == user.organisation
   end
 
   def edit?

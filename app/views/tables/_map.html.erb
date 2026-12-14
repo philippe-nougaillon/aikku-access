@@ -7,7 +7,7 @@
     style: 'mapbox://styles/mapbox/streets-v11'
   });
 
-  <% @table.values.joins(:field).where(record_index: @records, 'field.datatype': 'GPS').each_with_index do |record, index| %>
+  <% @table.values.joins(:field).where(record_index: @records, fields: { datatype: 'GPS' }).each_with_index do |record, index| %>
     <% unless record.data.nil? || record.data.empty? || @data[index].nil? %>
       var lng = <%= record.data.split(',').last.to_f %>
       var lat = <%= record.data.split(',').first.to_f %>
@@ -19,10 +19,12 @@
     <% end %>
   <% end %>
 
-  map.fitBounds([
-    [<%= @lng.min %> - 0.25, <%= @lat.min %> - 0.25],
-    [<%= @lng.max %> + 0.25, <%= @lat.max %> + 0.25]
-  ]);
+  <% if @lng.any? && @lat.any? %>
+    map.fitBounds([
+      [<%= @lng.min %> - 0.25, <%= @lat.min %> - 0.25],
+      [<%= @lng.max %> + 0.25, <%= @lat.max %> + 0.25]
+    ]);
+  <% end %>
   map.addControl(new mapboxgl.FullscreenControl());
   map.addControl(new mapboxgl.NavigationControl());
   

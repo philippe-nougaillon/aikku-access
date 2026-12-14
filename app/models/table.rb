@@ -102,19 +102,13 @@ class Table < ApplicationRecord
 		record_index
 	end
     
-	# TODO
-	# Vérifier que l'enregistrement est libre 
-    # (aucun autre enregistrement pointe dessus (type Table))
+	# Vérifier que l'enregistrement est libre
+	# (aucun autre enregistrement ne pointe dessus via une relation de type Collection)
 	def record_can_be_destroy?(record_index)
-      # Est-ce que des types référencent cette table ?
-      allow_destroy = true
-      fields = Field.where(Field.arel_table[:items].matches("[#{self.name}.%"))
-      if fields.any?
-        fields.each do | field |
-          allow_destroy = !field.values.pluck(:record_index).include?(record_index)
-        end
-      end
-	  allow_destroy
+	  referencing_field_ids = Relation.where(relation_with_id: id).pluck(:field_id)
+	  return true if referencing_field_ids.empty?
+
+	  !Value.where(field_id: referencing_field_ids, data: record_index.to_s).exists?
 	end
 
 	def role_number(user)

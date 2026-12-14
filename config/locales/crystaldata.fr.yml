@@ -218,7 +218,9 @@ fr:
       updated: "Équipe modifiée avec succès."
     user:
       demo_not_authorized: "Vous n'êtes pas autorisé à effectuer cette action avec le compte démonstration. Veuillez créer un compte pour avoir toutes les fonctionnalités."
+      destroyed: "Utilisateur supprimé avec succès."
       not_authorized: "Vous n'êtes pas autorisé à effectuer cette action."
+      updated: "Utilisateur modifié avec succès."
     value:
       ajoutées: "ajoutées"
       modifiées: "modifiées"

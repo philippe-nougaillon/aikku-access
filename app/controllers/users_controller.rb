@@ -34,7 +34,7 @@ class UsersController < ApplicationController
 
     respond_to do |format|
       if @user.update(user_params)
-        format.html { redirect_to users_url, notice: "Utilisateur modifié avec succès." }
+        format.html { redirect_to users_url, notice: t('notice.user.updated') }
         format.json { render :show, status: :ok, location: @user }
       else
         format.html { render :edit, status: :unprocessable_entity }
@@ -48,7 +48,7 @@ class UsersController < ApplicationController
     @user.destroy!
 
     respond_to do |format|
-      format.html { redirect_to root_path, notice: t('notice.organisation.destroyed') }
+      format.html { redirect_to root_path, notice: t('notice.user.destroyed') }
       format.json { head :no_content }
     end
   end

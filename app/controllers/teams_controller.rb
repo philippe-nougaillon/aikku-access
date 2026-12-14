@@ -27,7 +27,7 @@ class TeamsController < ApplicationController
         end
 
         format.html { redirect_to users_url, notice: t('notice.team.created') }
-        format.json { render :show, status: :created, location: @user }
+        format.json { render :show, status: :created, location: @team }
       else
         format.html { render :new, status: :unprocessable_entity }
         format.json { render json: @team.errors, status: :unprocessable_entity }
@@ -73,7 +73,7 @@ class TeamsController < ApplicationController
 
     # Never trust parameters from the scary internet, only allow the white list through.
     def team_params
-      params.require(:team).permit(:name, :filter_ids)
+      params.require(:team).permit(:name)
     end
 
     def is_user_authorized?

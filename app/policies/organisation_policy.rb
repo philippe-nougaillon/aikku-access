@@ -1,6 +1,6 @@
 class OrganisationPolicy < ApplicationPolicy
   def show?
-    user && user.admin? && record == user.organisation
+    user && user.admin? && record.instance_of?(Organisation) && record == user.organisation
   end
 
   def edit?

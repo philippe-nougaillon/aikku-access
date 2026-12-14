@@ -107,6 +107,60 @@ class TablesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "should render calendar and map views without SQL alias errors" do
+    date_field = @table_étude.fields.create!(name: "Date visite", datatype: "Date")
+    date_field.values.create!(record_index: 1, data: "2026-12-14", user: @admin)
+    gps_field = @table_étude.fields.create!(name: "Position", datatype: "GPS")
+    gps_field.values.create!(record_index: 1, data: "48.8566,2.3522", user: @admin)
+
+    get table_url(id: @table_étude.slug), params: { view: "calendar" }
+    assert_response :success
+
+    get table_url(id: @table_étude.slug), params: { view: "map" }
+    assert_response :success
+  end
+
+  test "should export icalendar and return 404 for unknown slug" do
+    date_field = @table_étude.fields.create!(name: "Date visite", datatype: "Date")
+    date_field.values.create!(record_index: 1, data: "2026-12-14", user: @admin)
+
+    get icalendar_table_url(id: @table_étude.slug, user: users(:paul_hudson).slug)
+    assert_response :success
+    assert_includes response.body, "BEGIN:VCALENDAR"
+
+    get icalendar_table_url(id: "non-existent-slug", user: users(:paul_hudson).slug)
+    assert_response :not_found
+  end
+
+  test "should handle unknown table slug and user without team gracefully" do
+    get table_url(id: "non-existent-slug")
+    assert_response :redirect
+    assert_equal I18n.t("notice.user.not_authorized"), flash[:alert]
+
+    sign_out @admin
+    sign_in users(:sébastien) # role: user, team_id: nil
+    get table_url(id: @table_étude.slug)
+    assert_response :redirect
+    assert_equal I18n.t("notice.user.not_authorized"), flash[:alert]
+  end
+
+  test "record_can_be_destroy? accurately checks Collection references by data" do
+    # relation_étude_produit links études.étude_produit -> produits
+    # Check when record_index 1 is referenced in étude_produit's data
+    ref_field = fields(:étude_produit)
+    ref_field.values.delete_all
+    assert @table_produit.record_can_be_destroy?(1)
+
+    ref_field.values.create!(record_index: 99, data: "1", user: @admin)
+    assert_not @table_produit.record_can_be_destroy?(1)
+    assert @table_produit.record_can_be_destroy?(99)
+  end
+
+  test "Field.sommes scope queries operation enum without error" do
+    field = @table_produit.fields.create!(name: "Total", datatype: "Nombre", operation: "Somme")
+    assert_includes Field.sommes, field
+  end
+
   # test "should add field to table" do
   #   assert_difference("Field.count") do
   #     post table_fields_url(@table_étude), params: { field: { name: "Désignation", datatype: "string" } }

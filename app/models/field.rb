@@ -23,7 +23,7 @@ class Field < ApplicationRecord
 	enum :visibility, [:Liste_et_Détails, :Vue_Liste, :Vue_Détails]
 
 	scope :filtres, 	-> { where(filtre: true) }
-	scope :sommes,  	-> { where(sum: true) }
+	scope :sommes,  	-> { where(operation: :Somme) }
 	scope :listable, 	-> { where(visibility: 'Vue_Liste').or(where(visibility: 'Liste_et_Détails')) }
 	scope :détaillable, -> { where(visibility: 'Vue_Détails').or(where(visibility: 'Liste_et_Détails')) }
 	scope :ordered, -> { order(:row_order) }

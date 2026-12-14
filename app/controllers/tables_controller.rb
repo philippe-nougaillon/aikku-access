@@ -78,11 +78,13 @@ class TablesController < ApplicationController
     end
 
     if params[:filtre].present? && current_user.admin?
-      @records = @table.filters.find_by(slug: params[:filtre]).get_filtered_records
+      filter = @table.filters.find_by(slug: params[:filtre])
+      @records = filter ? (filter.get_filtered_records || []) : (@filter_results.values.reduce(:&) || [])
     elsif current_user.user?
-      @records = current_user.team.filters.where(table_id: @table.id).first.get_filtered_records
+      team_filter = current_user.team&.filters&.find_by(table_id: @table.id)
+      @records = team_filter ? (team_filter.get_filtered_records || []) : []
     else
-      @records = @filter_results.values.reduce(:&)
+      @records = @filter_results.values.reduce(:&) || []
     end
 
     if @table.lifo 
@@ -161,7 +163,7 @@ class TablesController < ApplicationController
         end
       end
     when 'calendar'
-      @date_values = @table.values.joins(:field).where(record_index: @records, 'field.datatype': 'Date')
+      @date_values = @table.values.joins(:field).where(record_index: @records, fields: { datatype: 'Date' })
     end
 
     respond_to do |format|
@@ -457,7 +459,7 @@ class TablesController < ApplicationController
 
   def details
     unless params[:record_index].blank?
-      if current_user.admin? || current_user.team.filters.where(table_id: @table.id).first.get_filtered_records.include?(params[:record_index].to_i)
+      if current_user.admin? || current_user.team&.filters&.find_by(table_id: @table.id)&.get_filtered_records&.include?(params[:record_index].to_i)
         @record_index = params[:record_index]
         @relation = Relation.where(relation_with_id: @table.id).first
         if @relation
@@ -526,25 +528,30 @@ class TablesController < ApplicationController
 
   def icalendar
     user = User.find_by(slug: params[:user])
-    @table = user.tables.find_by(slug: params[:id])
+    @table = user&.tables&.find_by(slug: params[:id])
+    return head :not_found unless user && @table
 
-    if user.admin? || (user.team.filters.pluck(:table_id)).include?(@table.id)
-      date_records = @table.values.joins(:field).where('field.datatype': 'Date').pluck(:record_index)
-      @values = @table.values.where(record_index: date_records)
-
-      if params[:filtre].present? && user.admin?
-        records_index = @table.filters.find_by(slug: params[:filtre]).get_filtered_records
-      elsif user.user?
-        records_index = user.team.filters.where(table_id: @table.id).first.get_filtered_records
-      else
-        records_index = @values.pluck(:record_index).uniq
-      end
-
-      filename = "#{@sitename.gsub(' ', '_')}_Agenda_iCal"
-      response.headers['Content-Disposition'] = 'attachment; filename="' + filename + '.ics"'
-      headers['Content-Type'] = "text/calendar; charset=UTF-8"
-      render plain: AgendaToIcalendar.new(@table, records_index).call
+    unless user.admin? || user.team&.filters&.exists?(table_id: @table.id)
+      return head :forbidden
     end
+
+    date_records = @table.values.joins(:field).where(fields: { datatype: 'Date' }).pluck(:record_index)
+    @values = @table.values.where(record_index: date_records)
+
+    if params[:filtre].present? && user.admin?
+      filter = @table.filters.find_by(slug: params[:filtre])
+      records_index = filter ? (filter.get_filtered_records || []) : []
+    elsif user.user?
+      team_filter = user.team&.filters&.find_by(table_id: @table.id)
+      records_index = team_filter ? (team_filter.get_filtered_records || []) : []
+    else
+      records_index = @values.pluck(:record_index).uniq
+    end
+
+    filename = "#{@sitename.gsub(' ', '_')}_Agenda_iCal"
+    response.headers['Content-Disposition'] = 'attachment; filename="' + filename + '.ics"'
+    headers['Content-Type'] = "text/calendar; charset=UTF-8"
+    render plain: AgendaToIcalendar.new(@table, records_index).call
   end
 
   def securite
