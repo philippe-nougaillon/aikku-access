@@ -35,7 +35,7 @@ class TablesController < ApplicationController
       # Est-ce qu'il y a des Tables liées ?
       @table.fields.Collection.each do | field_table |
         # Rchercher dans les values de ce champ lié si valeurs recherchées
-        s = /#{ params[:search].strip }/i
+        s = /#{Regexp.escape(params[:search].strip)}/i
         results = field_table.populate_linked_table.select{|k,v| v.match(s)}
         # Ajouter les clés trouvées
         @values = @values + field_table.values.where(data: results.keys)
@@ -49,7 +49,8 @@ class TablesController < ApplicationController
     unless params[:select].blank?
       params[:select].each do | option | 
         unless option.last.blank? 
-          field = Field.find(option.first)
+          field = @table.fields.find_by(id: option.first)
+          next unless field
           if field.Tags?
             filter_records = @table.values.where(field: field).where(Value.arel_table[:data].matches("%#{option.last}%")).pluck(:record_index) 
           else
@@ -67,7 +68,8 @@ class TablesController < ApplicationController
         unless params[:date][field_id][:start].blank?
           start_date = params[:date][field_id][:start].blank? ? Date.today : params[:date][field_id][:start]
           end_date = params[:date][field_id][:end].blank? ? start_date : params[:date][field_id][:end]
-          field = Field.find(field_id)
+          field = @table.fields.find_by(id: field_id)
+          next unless field
           filter_records = @table.values.where(field: field).where("data BETWEEN ? AND ?", start_date, end_date).pluck(:record_index) 
           @filters[field_id] = [start_date, end_date]
           @filter_results[field_id] = filter_records
@@ -101,16 +103,18 @@ class TablesController < ApplicationController
       
       if params[:sort_by] == '0'
         @records = @table.values.records_at(@records).order("\"values\".updated_at #{order_by}").pluck(:record_index).uniq
-      elsif ['Euros', 'Nombre', 'Formule'].include?(Field.find(params[:sort_by]).datatype)
-        @records = @table.values.records_at(@records)
-                        .where(field_id: params[:sort_by])
-                        .order(Arel.sql("CAST(data AS float) #{order_by}"))
-                        .pluck(:record_index)
-      else
-        @records = @table.values.records_at(@records)
-                                .where(field_id: params[:sort_by])
-                                .order("data #{order_by}")
-                                .pluck(:record_index)
+      elsif (sort_field = @table.fields.find_by(id: params[:sort_by]))
+        if ['Euros', 'Nombre', 'Formule'].include?(sort_field.datatype)
+          @records = @table.values.records_at(@records)
+                          .where(field_id: sort_field.id)
+                          .order(Arel.sql("CAST(data AS float) #{order_by}"))
+                          .pluck(:record_index)
+        else
+          @records = @table.values.records_at(@records)
+                                  .where(field_id: sort_field.id)
+                                  .order("data #{order_by}")
+                                  .pluck(:record_index)
+        end
       end
       
       # Mise à jour de la session pour garder la trace de l'état du tri
@@ -209,7 +213,7 @@ class TablesController < ApplicationController
 
   # formulaire d'ajout / modification posté
   def fill_do
-    table = Table.find(params[:table_id])
+    table = @table
     data = params["[data]"] || params[:data]
     if data.keys.first.to_i.positive? && user_signed_in?
       # update
@@ -310,8 +314,13 @@ class TablesController < ApplicationController
       flash[:notice] = t('notice.value.updated_created', status: update ? t('notice.value.modifiées') : t('notice.value.ajoutées'))
 
       if params[:relation].present? && params[:value].present?
-        table = Table.find(Relation.find(params[:relation]).relation_with_id)
-        redirect_to details_table_path(table.slug, record_index: params[:value])
+        relation = Relation.find_by(id: params[:relation])
+        linked_table = relation && current_user&.tables&.find_by(id: relation.relation_with_id)
+        if linked_table
+          redirect_to details_table_path(linked_table.slug, record_index: params[:value])
+        else
+          redirect_to user_signed_in? ? table : fill_table_path(table)
+        end
       elsif user_signed_in? && params[:commit] == t('scaffold.submit')
         redirect_to table
       else
@@ -363,7 +372,8 @@ class TablesController < ApplicationController
     respond_to do |format|
       if @table.save
         if params[:model_id].present?
-          Table.find(params[:model_id]).fields.each do |f|
+          source_table = current_user.tables.find_by(id: params[:model_id]) || User.find_by(id: 1)&.tables&.find_by(id: params[:model_id])
+          source_table&.fields&.each do |f|
             field = f.dup
             field.row_order = @table.fields.maximum(:row_order).to_i + 1
             field.table = @table
@@ -421,7 +431,7 @@ class TablesController < ApplicationController
   end
 
   def partages_delete
-    @user = User.find(params[:user_id])
+    @user = @table.users.find(params[:user_id])
     # supprime l'utilisateur que si ce n'est pas le dernier
     @table.users.delete(@user) if @table.users.count > 1
     flash[:notice] = t('notice.table.share_deactivated', user: @user.name)
@@ -459,10 +469,12 @@ class TablesController < ApplicationController
             
             if params[:sort_by] == '0'
               @records = @relation.table.values.where(record_index: @records).order("\"values\".updated_at #{order_by}").pluck(:record_index).uniq
-            elsif ['Euros', 'Nombre', 'Formule'].include?(Field.find_by(id: params[:sort_by])&.datatype)
-              @records = @relation.table.values.where(field_id: params[:sort_by], record_index: @records).order(Arel.sql("CAST(data AS float) #{order_by}")).pluck(:record_index)
-            else
-              @records = @relation.table.values.where(field_id: params[:sort_by], record_index: @records).order("data #{order_by}").pluck(:record_index)
+            elsif (sort_field = @relation.table.fields.find_by(id: params[:sort_by]))
+              if ['Euros', 'Nombre', 'Formule'].include?(sort_field.datatype)
+                @records = @relation.table.values.where(field_id: sort_field.id, record_index: @records).order(Arel.sql("CAST(data AS float) #{order_by}")).pluck(:record_index)
+              else
+                @records = @relation.table.values.where(field_id: sort_field.id, record_index: @records).order("data #{order_by}").pluck(:record_index)
+              end
             end
             
             session[:sort_by] = params[:sort_by]
@@ -480,7 +492,7 @@ class TablesController < ApplicationController
   end
   
   def related_tables
-    @relation = Relation.find_by(id: params[:relation])
+    @relation = Relation.where(relation_with_id: @table.id).find_by(id: params[:relation])
     if @relation
       @record_index = params[:record_index]
       @records = @relation.field&.values&.where(data: @record_index)&.pluck(:record_index) || []
@@ -490,10 +502,12 @@ class TablesController < ApplicationController
 
         if params[:sort_by] == '0'
           @records = @relation.table.values.where(record_index: @records).order("\"values\".updated_at #{order_by}").pluck(:record_index).uniq
-        elsif ['Euros', 'Nombre', 'Formule'].include?(Field.find_by(id: params[:sort_by])&.datatype)
-          @records = @relation.table.values.where(field_id: params[:sort_by], record_index: @records).order(Arel.sql("CAST(data AS float) #{order_by}")).pluck(:record_index)
-        else
-          @records = @relation.table.values.where(field_id: params[:sort_by], record_index: @records).order("data #{order_by}").pluck(:record_index)
+        elsif (sort_field = @relation.table.fields.find_by(id: params[:sort_by]))
+          if ['Euros', 'Nombre', 'Formule'].include?(sort_field.datatype)
+            @records = @relation.table.values.where(field_id: sort_field.id, record_index: @records).order(Arel.sql("CAST(data AS float) #{order_by}")).pluck(:record_index)
+          else
+            @records = @relation.table.values.where(field_id: sort_field.id, record_index: @records).order("data #{order_by}").pluck(:record_index)
+          end
         end
 
         session[:sort_by] = params[:sort_by]

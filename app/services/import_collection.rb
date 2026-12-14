@@ -1,5 +1,5 @@
 class ImportCollection < ApplicationService
-  require 'csv'
+  require "csv"
 
   attr_reader :upload, :current_user, :col_sep
 
@@ -12,105 +12,98 @@ class ImportCollection < ApplicationService
   end
 
   def call
-    inserts_log = []
-    inserts_value = []
     import_executed = false
     exception = nil
-    if table = Table.find_by(id: @table_id)
+    table = nil
+    is_new_table = false
+
+    if @table_id.present?
+      table = current_user.tables.find_by(id: @table_id)
+      return [false, StandardError.new("Table non autorisée")] unless table
+
       record_index = table.record_index
-      is_new_table = false
-      fields = table.fields
+      fields = table.fields.ordered.to_a
     else
       record_index = 0
       table = Table.new
       is_new_table = true
-      fields = nil
+      fields = []
     end
 
-    description_row = false
-
     begin
-      #Save file to local dir
-      filename = @upload.original_filename
-      filename_with_path = Rails.root.join('public', filename)
-      File.open(filename_with_path, 'wb') do |file|
-        file.write(@upload.read)
-      end
+      raise StandardError, "Aucun fichier fourni" if @upload.blank?
 
-      CSV.foreach(filename_with_path, headers: true, return_headers: true, col_sep: @col_sep, encoding: 'UTF-8') do |row|
-        if row.header_row?
-          if is_new_table
-            table.organisation_id = current_user.organisation_id
-            table.name = filename.split('.csv').first
-            if table.save
-              if @description
-                description_row = true
-                descriptions = CSV.read(filename_with_path, headers: true, col_sep: @col_sep, encoding: 'UTF-8').first.first.last.split(@col_sep)
-                first_data_row = CSV.read(filename_with_path, headers: true, col_sep: @col_sep, encoding: 'UTF-8').first(2).last
-              else
-                first_data_row = CSV.read(filename_with_path, headers: true, col_sep: @col_sep, encoding: 'UTF-8').first
-              end
-              row.each_with_index do |key, index|
-                sample_data = first_data_row ? first_data_row[index] : ""
-                if @description
-                  table.fields.create(name: key.first, row_order: index, datatype: detect_string_type(sample_data), description: descriptions[index])
-                else
-                  table.fields.create(name: key.first, row_order: index, datatype: detect_string_type(sample_data))
-                end
-              end
-              fields = table.fields
-            end
+      safe_basename = File.basename(@upload.original_filename.to_s)
+      csv_content = @upload.read.to_s.force_encoding("UTF-8")
+      csv = CSV.parse(csv_content, headers: true, col_sep: @col_sep)
+
+      ActiveRecord::Base.transaction do
+        data_rows = csv.each.to_a
+        descriptions = []
+
+        if is_new_table
+          table.organisation_id = current_user.organisation_id
+          table.name = safe_basename.sub(/\.csv\z/i, "")
+          table.save!
+
+          if @description.present?
+            description_csv_row = data_rows.shift
+            descriptions = description_csv_row ? description_csv_row.fields : []
           end
-        elsif description_row
-          description_row = false
-          next
-        else
+
+          first_data_row = data_rows.first
+          csv.headers.each_with_index do |header_name, index|
+            sample_data = first_data_row ? first_data_row.fields[index] : ""
+            table.fields.create!(
+              name: header_name,
+              row_order: index,
+              datatype: detect_string_type(sample_data),
+              description: @description.present? ? descriptions[index] : nil
+            )
+          end
+          fields = table.fields.ordered.to_a
+        elsif @description.present?
+          data_rows.shift
+        end
+
+        now = Time.current
+        inserts_value = []
+
+        data_rows.each do |row|
           record_index += 1
-          row.each_with_index do | key, index |
-            if data = key.last
-              # Supprimer les '
-              data.gsub!("'"," ") if data.include?("'")
-            else
-              data = ''
-            end
-            inserts_value.push "(#{@current_user.id}, #{fields[index].id}, '#{data}', #{record_index}, '#{Time.now}', '#{Time.now}')"
+          row.fields.each_with_index do |value, index|
+            field = fields[index]
+            next unless field
+
+            inserts_value << {
+              user_id: @current_user.id,
+              field_id: field.id,
+              data: value.nil? ? "" : value.to_s,
+              record_index: record_index,
+              created_at: now,
+              updated_at: now
+            }
           end
         end
-      end
 
-      # execute requête d'insertion dans VALUES
-      sql = "INSERT INTO \"values\" (user_id, field_id, data, record_index, created_at, updated_at) "
-      sql = sql + "VALUES #{inserts_value.join(', ')}"
-
-      results = ActiveRecord::Base.connection.exec_query(sql)
-
-      if results
-        # màj du nombre de lignes de cette table
-        table.update(record_index: record_index)
+        Value.insert_all!(inserts_value) if inserts_value.any?
+        table.update!(record_index: record_index)
         import_executed = true
       end
     rescue StandardError => e
       import_executed = false
       exception = e
-    ensure
-      File.delete(filename_with_path) if File.exist?(filename_with_path)
-      if !import_executed
-        if is_new_table
-          table.destroy
-        else
-          table.values.where('record_index > ?', table.record_index).delete_all
-        end
-      end
-      return [import_executed, exception]
     end
+
+    [import_executed, exception]
   end
 
   def detect_string_type(str)
     detected_type = "Texte"
 
     unless str.nil?
-      if ['true', 'false', 'oui', 'non'].include?(str.downcase)
-        detected_type = "Oui_non?" 
+      if %w[true false oui non].include?(str.downcase)
+        detected_type = "Oui_non?"
       elsif str.to_i.to_s == str
         detected_type = "Nombre"
       else
@@ -124,5 +117,4 @@ class ImportCollection < ApplicationService
     end
     detected_type
   end
-
 end

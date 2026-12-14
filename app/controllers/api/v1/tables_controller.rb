@@ -1,13 +1,11 @@
-# encoding: utf-8
+# frozen_string_literal: true
 
 module Api
-	module V1
-		class TablesController < ActionController::Base
-
-			def index
-				user = User.find_by(id: params[:user_id])
-				render json: user ? user.tables : []
-			end
-		end
-	end
+  module V1
+    class TablesController < BaseController
+      def index
+        render json: accessible_tables
+      end
+    end
+  end
 end

@@ -48,4 +48,13 @@ class GraphsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to graphs_url
   end
+
+  test "should reject creating graph with field from another organisation" do
+    other_field = tables(:interventions).fields.create!(name: "Externe", datatype: "Nombre")
+    assert_no_difference("Graph.count") do
+      post graphs_url, params: { graph: { field_id: other_field.id, chart_type: "bar" } }
+    end
+    assert_response :redirect
+    assert_equal I18n.t("notice.user.not_authorized"), flash[:alert]
+  end
 end

@@ -10,7 +10,7 @@ class TablePolicy < ApplicationPolicy
   end
 
   def show?
-    record.instance_of?(Table) && (user.admin? || (user.team.filters.pluck(:table_id)).include?(record.id))
+    same_organisation? && (user.admin? || user.team&.filters&.exists?(table_id: record.id))
   end
 
   def new?
@@ -22,7 +22,7 @@ class TablePolicy < ApplicationPolicy
   end
 
   def edit?
-    record.propriétaire?(user) && (!(user.compte_démo?) || Rails.env.development? || Rails.env.test?)
+    record.instance_of?(Table) && record.propriétaire?(user) && (!(user.compte_démo?) || Rails.env.development? || Rails.env.test?)
   end
 
   def update?
@@ -30,23 +30,26 @@ class TablePolicy < ApplicationPolicy
   end
 
   def destroy?
-    record.propriétaire?(user) && (!(user.compte_démo?) || Rails.env.development? || Rails.env.test?)
+    record.instance_of?(Table) && record.propriétaire?(user) && (!(user.compte_démo?) || Rails.env.development? || Rails.env.test?)
   end
-  
+
   def show_attrs?
-    record.propriétaire?(user)
+    record.instance_of?(Table) && record.propriétaire?(user)
   end
 
   def fill?
-    record.public? || (record.users.include?(user) && (user.admin? || (user.team.filters.pluck(:table_id)).include?(record.id)))
+    return false unless record.instance_of?(Table)
+    return true if record.public?
+
+    same_organisation? && (user.admin? || user.team&.filters&.exists?(table_id: record.id))
   end
 
   def fill_do?
-    fill? && (!( user && user.compte_démo?) || Rails.env.development? || Rails.env.test?)
+    fill? && (!(user && user.compte_démo?) || Rails.env.development? || Rails.env.test?)
   end
 
   def delete_record?
-    record.propriétaire?(user) && (!(user.compte_démo?) || Rails.env.development? || Rails.env.test?)
+    record.instance_of?(Table) && record.propriétaire?(user) && (!(user.compte_démo?) || Rails.env.development? || Rails.env.test?)
   end
 
   def import?
@@ -58,7 +61,7 @@ class TablePolicy < ApplicationPolicy
   end
 
   def add_user?
-    record.propriétaire?(user)
+    record.instance_of?(Table) && record.propriétaire?(user)
   end
 
   def add_user_do?
@@ -66,7 +69,7 @@ class TablePolicy < ApplicationPolicy
   end
 
   def partages?
-    record.propriétaire?(user)
+    record.instance_of?(Table) && record.propriétaire?(user)
   end
 
   def partages_delete?
@@ -74,11 +77,11 @@ class TablePolicy < ApplicationPolicy
   end
 
   def logs?
-    record.propriétaire?(user)
+    record.instance_of?(Table) && record.propriétaire?(user)
   end
 
   def details?
-    record.users.include?(user) && (user.admin? || (user.team.filters.pluck(:table_id)).include?(record.id))
+    same_organisation? && (user.admin? || user.team&.filters&.exists?(table_id: record.id))
   end
 
   def related_tables?
@@ -91,4 +94,9 @@ class TablePolicy < ApplicationPolicy
     user && user.admin?
   end
 
+  private
+
+  def same_organisation?
+    user.present? && user.organisation_id.present? && record.instance_of?(Table) && record.organisation_id == user.organisation_id
+  end
 end

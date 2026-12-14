@@ -43,4 +43,13 @@ class NotificationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to notifications_url
   end
+
+  test "should reject creating notification with field from another organisation" do
+    other_field = tables(:interventions).fields.create!(name: "Externe", datatype: "Texte")
+    assert_no_difference("Notification.count") do
+      post notifications_url, params: { notification: { field_id: other_field.id, send_to: "a@b.com", value: "X" } }
+    end
+    assert_response :redirect
+    assert_equal I18n.t("notice.user.not_authorized"), flash[:alert]
+  end
 end

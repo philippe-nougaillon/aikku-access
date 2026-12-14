@@ -48,4 +48,13 @@ class FiltersControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to filters_url
   end
+
+  test "should reject creating filter for table from another organisation" do
+    other_table = tables(:interventions)
+    assert_no_difference("Filter.count") do
+      post filters_url, params: { filter: { name: "Volé", table_id: other_table.id } }
+    end
+    assert_response :redirect
+    assert_equal I18n.t("notice.user.not_authorized"), flash[:alert]
+  end
 end

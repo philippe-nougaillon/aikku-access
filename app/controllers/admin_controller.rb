@@ -18,7 +18,12 @@ class AdminController < ApplicationController
   end
 
   def create_new_user_do
-    @user = User.new(params.require(:user).permit(:name, :email, :password, :role, :team_id))
+    permitted = params.require(:user).permit(:name, :email, :password, :role, :team_id)
+    if permitted[:team_id].present? && !current_user.organisation.teams.exists?(id: permitted[:team_id])
+      raise Pundit::NotAuthorizedError
+    end
+
+    @user = User.new(permitted)
     @user.organisation = current_user.organisation
 
     respond_to do |format|

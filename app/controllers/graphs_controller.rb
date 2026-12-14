@@ -69,6 +69,7 @@ class GraphsController < ApplicationController
 
   # POST /graphs or /graphs.json
   def create
+    ensure_graph_associations_in_organisation!
     @graph = Graph.new(graph_params)
     @graph.organisation_id = current_user.organisation_id
 
@@ -85,6 +86,7 @@ class GraphsController < ApplicationController
 
   # PATCH/PUT /graphs/1 or /graphs/1.json
   def update
+    ensure_graph_associations_in_organisation!
     respond_to do |format|
       if @graph.update(graph_params)
         format.html { redirect_to @graph, notice: t('notice.graph.updated') }
@@ -107,7 +109,8 @@ class GraphsController < ApplicationController
   end
 
   def update_filters
-    @filters = Filter.where(table_id: Field.find_by(id:params[:field_id]).table_id)
+    field = current_user.organisation.fields.find_by(id: params[:field_id])
+    @filters = field ? Filter.where(table_id: field.table_id) : Filter.none
     render partial: 'filters_options', locals: { filters: @filters }
   end
 
@@ -131,5 +134,15 @@ class GraphsController < ApplicationController
 
     def is_user_authorized?
       authorize @graph ? @graph : Graph
+    end
+
+    def ensure_graph_associations_in_organisation!
+      permitted = graph_params
+      if permitted[:field_id].present? && !current_user.organisation.fields.exists?(id: permitted[:field_id])
+        raise Pundit::NotAuthorizedError
+      end
+      if permitted[:filter_id].present? && !current_user.organisation.filters.exists?(id: permitted[:filter_id])
+        raise Pundit::NotAuthorizedError
+      end
     end
 end

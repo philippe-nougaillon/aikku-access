@@ -12,7 +12,9 @@
   <% end %>
 
 <% when 'Signature' %>
-  <img class="w-100" src="<%= value %>">
+  <% if safe_signature? %>
+    <img class="w-100" src="<%= value %>">
+  <% end %>
 
 <% when 'Date' %>
   <% if value.present? %>
@@ -39,10 +41,14 @@
   <span class="badge bg-<%= status_color %>"><%= value %></span>
 
 <% when 'URL' %>
-  <%= link_to uri_host, value, target: "_blank", data: { turbo_frame: "_top" }, class: 'text-black' %>
+  <% if safe_url? %>
+    <%= link_to uri_host, value.strip, target: "_blank", rel: "noopener noreferrer", data: { turbo_frame: "_top" }, class: 'text-black' %>
+  <% else %>
+    <%= value %>
+  <% end %>
 
 <% when 'Couleur' %>
-  <span style="background-color: <%= value %>">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
+  <span style="background-color: <%= safe_color %>">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
 
 <% when 'GPS' %>
   <% if context == :detail && value.present? %>
@@ -63,18 +69,22 @@
 
 <% when 'Vidéo_YouTube' %>
   <% if youtube_embed? %>
-    <iframe width="<%= context == :table ? '200' : '280' %>" height="<%= context == :table ? '120' : '157' %>" src="<%= value %>" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+    <iframe width="<%= context == :table ? '200' : '280' %>" height="<%= context == :table ? '120' : '157' %>" src="<%= value.strip %>" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
   <% else %>
     <div class="d-flex gap-2">
       <span class="material-symbols-outlined text-black-50" title="<%= t('tables.youtube_error') %>" role="button">
         error
       </span>
-      <%= link_to value, value, target: "_blank", data: { turbo_frame: "_top" }, class: 'text-black' %>
+      <% if safe_url? %>
+        <%= link_to value, value.strip, target: "_blank", rel: "noopener noreferrer", data: { turbo_frame: "_top" }, class: 'text-black' %>
+      <% else %>
+        <%= value %>
+      <% end %>
     </div>
   <% end %>
 
 <% when 'QRCode' %>
-  <div class="<%= 'w-sm-50' if context != :table %>"><%= raw value %></div>
+  <div class="<%= 'w-sm-50' if context != :table %>"><%= sanitized_qrcode %></div>
 
 <% when 'Distance' %>
   <%= context == :table ? "~#{value} km" : value %>

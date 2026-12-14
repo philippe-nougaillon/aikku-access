@@ -145,4 +145,56 @@ class FieldValueComponentTest < ViewComponent::TestCase
     # When policy does not authorize details, it does not raise and renders without linking
     assert_no_selector "a[href*='details']"
   end
+
+  test "blocks javascript URLs from rendering as links" do
+    field = Field.new(name: "Site", datatype: "URL")
+
+    render_inline(FieldValueComponent.new(field: field, value: "javascript:alert(1)"))
+
+    assert_no_selector "a"
+    assert_text "javascript:alert(1)"
+  end
+
+  test "blocks non-youtube embed URLs from rendering as iframe" do
+    field = Field.new(name: "Vidéo", datatype: "Vidéo_YouTube")
+
+    render_inline(FieldValueComponent.new(field: field, value: "https://evil.example/embed/xss"))
+    assert_no_selector "iframe"
+
+    render_inline(FieldValueComponent.new(field: field, value: "javascript:alert(1)//embed"))
+    assert_no_selector "iframe"
+    assert_no_selector "a"
+  end
+
+  test "only renders safe base64 image data URIs for signatures" do
+    field = Field.new(name: "Signature", datatype: "Signature")
+
+    render_inline(FieldValueComponent.new(field: field, value: "javascript:alert(1)"))
+    assert_no_selector "img"
+
+    valid_sig = "data:image/png;base64,iVBORw0KGgo="
+    render_inline(FieldValueComponent.new(field: field, value: valid_sig))
+    assert_selector "img[src='#{valid_sig}']"
+  end
+
+  test "sanitizes unsafe CSS colors" do
+    field = Field.new(name: "Couleur", datatype: "Couleur")
+
+    render_inline(FieldValueComponent.new(field: field, value: "red; background-image: url(evil)"))
+    assert_selector "span[style='background-color: transparent']"
+
+    render_inline(FieldValueComponent.new(field: field, value: "#ff00aa"))
+    assert_selector "span[style='background-color: #ff00aa']"
+  end
+
+  test "sanitizes script tags and event handlers in QRCode SVG" do
+    field = Field.new(name: "QR", datatype: "QRCode")
+    malicious_svg = '<svg viewBox="0 0 10 10" onload="alert(1)"><script>alert(1)</script><path d="M0 0h10v10H0z" fill="#000"/></svg>'
+
+    render_inline(FieldValueComponent.new(field: field, value: malicious_svg))
+
+    assert_selector "svg path"
+    assert_no_selector "script"
+    assert_no_selector "svg[onload]"
+  end
 end

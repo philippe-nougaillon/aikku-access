@@ -16,7 +16,8 @@ class TeamsController < ApplicationController
     respond_to do |format|
       if @team.save
         if params.dig(:team, :filter_ids).present?
-          filter_ids = Array(params[:team][:filter_ids]).compact_blank
+          raw_filter_ids = Array(params[:team][:filter_ids]).compact_blank
+          filter_ids = current_user.organisation.filters.where(id: raw_filter_ids).pluck(:id)
           filter_ids.each do |filter_id|
             unless FiltersTeam.find_by(filter_id: filter_id, team_id: @team.id)
               @team.filters_teams << FiltersTeam.create(filter_id: filter_id, team_id: @team.id)
@@ -38,7 +39,8 @@ class TeamsController < ApplicationController
     respond_to do |format|
       if @team.update(team_params)
         if params.dig(:team, :filter_ids).present?
-          filter_ids = Array(params[:team][:filter_ids]).compact_blank
+          raw_filter_ids = Array(params[:team][:filter_ids]).compact_blank
+          filter_ids = current_user.organisation.filters.where(id: raw_filter_ids).pluck(:id)
           filter_ids.each do |filter_id|
             unless FiltersTeam.find_by(filter_id: filter_id, team_id: @team.id)
               @team.filters_teams << FiltersTeam.create(filter_id: filter_id, team_id: @team.id)

@@ -12,7 +12,9 @@ class PagesController < ApplicationController
     params[:type] ||= 'line'
 
     if params[:collection_id].present?
-      @table = Table.find(params[:collection_id])
+      @table = current_user.tables.find_by(id: params[:collection_id])
+      return unless @table
+
       @column_names = @table.fields
       @types = ['bar','line','pie','scatter', 'doughnut','polarArea', 'radar'] # bubble / mixed pas implémentés
       @filters = @table.filters

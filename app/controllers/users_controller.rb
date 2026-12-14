@@ -28,6 +28,10 @@ class UsersController < ApplicationController
   end
 
   def update
+    if user_params[:team_id].present? && !current_user.organisation.teams.exists?(id: user_params[:team_id])
+      raise Pundit::NotAuthorizedError
+    end
+
     respond_to do |format|
       if @user.update(user_params)
         format.html { redirect_to users_url, notice: "Utilisateur modifié avec succès." }

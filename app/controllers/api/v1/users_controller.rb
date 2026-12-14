@@ -1,28 +1,35 @@
-# encoding: utf-8
+# frozen_string_literal: true
 
 module Api
-	module V1
-		class UsersController < ActionController::Base
+  module V1
+    class UsersController < BaseController
+      SAFE_USER_ATTRIBUTES = %i[id name email slug role team_id organisation_id created_at updated_at].freeze
 
-			def index
-				@users = User.all
-				render json: @users
-			end
+      def index
+        @users = if current_user.admin? && current_user.organisation
+                   current_user.organisation.users
+                 else
+                   User.where(id: current_user.id)
+                 end
+        render json: @users.as_json(only: SAFE_USER_ATTRIBUTES)
+      end
 
-			def timestamps
-				unless params[:user_id]
-					timestamps = {}
-					timestamps['Name'] = "users"
-					timestamps['TimeStampValue'] = User.maximum(:updated_at).to_i
-					render json: timestamps
-				else
-					array_of_timestamps = [
-						{:Name => 'tables', :TimeStampValue => Table.maximum(:updated_at).to_i}, 
-						{:Name => 'fields', :TimeStampValue => Field.maximum(:updated_at).to_i}
-					]
-					render json: array_of_timestamps
-				end
-			end
-		end
-	end
+      def timestamps
+        if params[:user_id].blank?
+          users_scope = current_user.organisation ? current_user.organisation.users : User.where(id: current_user.id)
+          render json: {
+            "Name" => "users",
+            "TimeStampValue" => users_scope.maximum(:updated_at).to_i
+          }
+        else
+          tables_scope = accessible_tables
+          fields_scope = Field.where(table_id: tables_scope.select(:id))
+          render json: [
+            { Name: "tables", TimeStampValue: tables_scope.maximum(:updated_at).to_i },
+            { Name: "fields", TimeStampValue: fields_scope.maximum(:updated_at).to_i }
+          ]
+        end
+      end
+    end
+  end
 end

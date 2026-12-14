@@ -23,8 +23,11 @@ class NotificationsController < ApplicationController
 
   # POST /notifications or /notifications.json
   def create
+    field = current_user.organisation.fields.find_by(id: notification_params[:field_id])
+    raise Pundit::NotAuthorizedError unless field
+
     @notification = Notification.new(notification_params)
-    @notification.table_id = Field.find(@notification.field_id).table_id
+    @notification.table_id = field.table_id
     @notification.user_id = current_user.id
 
     respond_to do |format|
@@ -40,8 +43,15 @@ class NotificationsController < ApplicationController
 
   # PATCH/PUT /notifications/1 or /notifications/1.json
   def update
+    attrs = notification_params
+    if attrs[:field_id].present?
+      field = current_user.organisation.fields.find_by(id: attrs[:field_id])
+      raise Pundit::NotAuthorizedError unless field
+      attrs = attrs.merge(table_id: field.table_id)
+    end
+
     respond_to do |format|
-      if @notification.update(notification_params)
+      if @notification.update(attrs)
         format.html { redirect_to notifications_url, notice: t('notice.notification.updated') }
         format.json { render :show, status: :ok, location: @notification }
       else
@@ -79,7 +89,7 @@ class NotificationsController < ApplicationController
 
     # Only allow a list of trusted parameters through.
     def notification_params
-      params.require(:notification).permit(:table_id, :field_id, :value, :send_to)
+      params.require(:notification).permit(:field_id, :value, :send_to)
     end
 
     def is_user_authorized?

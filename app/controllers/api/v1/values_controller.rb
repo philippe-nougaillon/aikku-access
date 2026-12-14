@@ -1,46 +1,47 @@
-# encoding: utf-8
+# frozen_string_literal: true
 
 module Api
-	module V1
-		class ValuesController < ActionController::Base
-	
-			protect_from_forgery with: :null_session
+  module V1
+    class ValuesController < BaseController
+      def index
+        table = accessible_tables.find_by(slug: params[:slug])
+        render json: table ? table.values.reorder(:record_index) : []
+      end
 
-			def index
-				table = Table.find_by(slug: params[:slug])
-				render json: table ? table.values.reorder(:record_index) : []
-			end
+      def post_value
+        field = Field.where(table_id: accessible_tables.select(:id)).find_by(id: value_params[:field_id])
+        if field.nil? || (current_user.compte_démo? && !Rails.env.development? && !Rails.env.test?)
+          return render json: { error: "Forbidden" }, status: :forbidden
+        end
 
-			def post_value
-				@value = Value.new(value_params)
-				@table = @value.field&.table
-				record_index = @table ? @table.size + 1 : 1
+        @table = field.table
+        record_index = @table.size + 1
 
-				@value.record_index = record_index
+        @value = Value.new(
+          field: field,
+          data: value_params[:data],
+          user: current_user,
+          record_index: record_index
+        )
 
-				if @table && @value.field_id == @table.fields.last&.id
-					@table.update(record_index: record_index)
-				end
+        if @value.field_id == @table.fields.last&.id
+          @table.update(record_index: record_index)
+        end
 
-				respond_to do |format|
-					if @value.save
-						format.json { render json: @value, status: :created }
-					else
-						format.json { render json: @value.errors, status: :unprocessable_entity }
-					end
-				end
-			end
+        respond_to do |format|
+          if @value.save
+            format.json { render json: @value, status: :created }
+          else
+            format.json { render json: @value.errors, status: :unprocessable_entity }
+          end
+        end
+      end
 
-private
-			# Use callbacks to share common setup or constraints between actions.
-			def set_value
-				@value = Value.find(params[:id])
-			end
+      private
 
-			# Never trust parameters from the scary internet, only allow the white list through.
-			def value_params
-				params.require(:value).permit(:user_id, :field_id, :table_id, :data)
-			end
-		end
-	end
+      def value_params
+        params.require(:value).permit(:field_id, :data)
+      end
+    end
+  end
 end

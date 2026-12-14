@@ -8,7 +8,7 @@
 
 <script type="text/javascript">
   $(document).ready(function () {
-    sig = <%= raw @signature %>;
+    sig = <%= json_escape(@signature.to_json).html_safe %>;
     $('.sigPad_show').signaturePad({ displayOnly:true }).regenerate(sig);
   });
 </script>

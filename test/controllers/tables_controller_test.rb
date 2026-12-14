@@ -81,6 +81,32 @@ class TablesControllerTest < ActionDispatch::IntegrationTest
     assert_select "input#submit"
   end
 
+  test "should deny viewing table from another organisation" do
+    other_table = tables(:interventions)
+    get table_url(id: other_table.slug)
+    assert_response :redirect
+    assert_equal I18n.t("notice.user.not_authorized"), flash[:alert]
+  end
+
+  test "should ignore spoofed table_id in fill_do" do
+    other_table = tables(:interventions)
+    initial_other_count = other_table.values.count
+    field = @table_produit.fields.first
+
+    post fill_do_table_url(id: @table_produit.slug), params: {
+      table_id: other_table.id,
+      "[data]" => { "-1" => { field.id.to_s => "Produit sûr" } }
+    }
+
+    assert_equal initial_other_count, other_table.values.reload.count
+    assert @table_produit.values.where(data: "Produit sûr").exists?
+  end
+
+  test "should safely escape regex characters in search" do
+    get table_url(id: @table_étude.slug), params: { search: "[test(1)+" }
+    assert_response :success
+  end
+
   # test "should add field to table" do
   #   assert_difference("Field.count") do
   #     post table_fields_url(@table_étude), params: { field: { name: "Désignation", datatype: "string" } }

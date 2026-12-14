@@ -1,9 +1,9 @@
 <script>
   var data<%= i %> = {
-    labels: <%= @results[i].keys.to_json.html_safe %>,
+    labels: <%= json_escape(@results[i].keys.to_json).html_safe %>,
     datasets: [
       {
-        label: "<%= "#{['pie', 'doughnut'].include?(graph.chart_type) ? graph.name : graph.table.name.pluralize}" %>",
+        label: <%= json_escape((['pie', 'doughnut'].include?(graph.chart_type) ? graph.name : graph.table.name.pluralize).to_json).html_safe %>,
         <% if ['pie','doughnut', 'bar', 'polarArea', 'radar'].include?(graph.chart_type) %>
           backgroundColor: [
             'rgba(255, 99, 132, 0.4)',
@@ -35,13 +35,13 @@
             'rgb(201, 203, 207)'
           ],
         <% end %>
-        data: <%= @results[i].values.to_json.html_safe %>,
+        data: <%= json_escape(@results[i].values.to_json).html_safe %>,
       },
     ],
   };
 
   var configChart<%= i %> = {
-    type: "<%= graph.chart_type %>",
+    type: <%= json_escape(graph.chart_type.to_json).html_safe %>,
     data: data<%= i %>,
     options: {},
   };

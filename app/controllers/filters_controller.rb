@@ -24,6 +24,7 @@ class FiltersController < ApplicationController
 
   # POST /filters or /filters.json
   def create
+    ensure_table_in_organisation!
     @filter = Filter.new(filter_params)
     @filter.user_id = current_user.id
 
@@ -40,6 +41,7 @@ class FiltersController < ApplicationController
 
   # PATCH/PUT /filters/1 or /filters/1.json
   def update
+    ensure_table_in_organisation!
     respond_to do |format|
       if @filter.update(filter_params)
         format.html { redirect_to filter_url(@filter), notice: t('notice.filter.updated') }
@@ -81,16 +83,18 @@ class FiltersController < ApplicationController
       
       if params[:sort_by] == '0'
         @records = @filter.table.values.records_at(@records).order("\"values\".updated_at #{order_by}").pluck(:record_index).uniq
-      elsif ['Euros', 'Nombre', 'Formule'].include?(Field.find(params[:sort_by]).datatype)
-        @records = @filter.table.values.records_at(@records)
-                        .where(field_id: params[:sort_by])
-                        .order(Arel.sql("CAST(data AS float) #{order_by}"))
-                        .pluck(:record_index)
-      else
-        @records = @filter.table.values.records_at(@records)
-                                .where(field_id: params[:sort_by])
-                                .order("data #{order_by}")
-                                .pluck(:record_index)
+      elsif (sort_field = @filter.table.fields.find_by(id: params[:sort_by]))
+        if ['Euros', 'Nombre', 'Formule'].include?(sort_field.datatype)
+          @records = @filter.table.values.records_at(@records)
+                          .where(field_id: sort_field.id)
+                          .order(Arel.sql("CAST(data AS float) #{order_by}"))
+                          .pluck(:record_index)
+        else
+          @records = @filter.table.values.records_at(@records)
+                                  .where(field_id: sort_field.id)
+                                  .order("data #{order_by}")
+                                  .pluck(:record_index)
+        end
       end
       
       # Mise à jour de la session pour garder la trace de l'état du tri
@@ -144,6 +148,13 @@ class FiltersController < ApplicationController
 
     def is_user_authorized?
       authorize @filter? @filter : Filter
+    end
+
+    def ensure_table_in_organisation!
+      table_id = filter_params[:table_id]
+      if table_id.present? && !current_user.organisation.tables.exists?(id: table_id)
+        raise Pundit::NotAuthorizedError
+      end
     end
 
     def info_notice
