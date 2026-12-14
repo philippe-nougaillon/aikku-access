@@ -454,7 +454,7 @@ class TablesController < ApplicationController
         @audits = @audits.where(user_id: params[:user_id])
       end
     end
-    @audits = @audits.reorder('created_at DESC').page(params[:page])
+    @pagy, @audits = pagy(@audits.reorder('created_at DESC'))
   end
 
   def details

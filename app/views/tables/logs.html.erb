@@ -42,6 +42,6 @@
     </table>
   </div>
 
-  <%= page_entries_info @audits, entry_name: t('misc.change') %>
-  <%= paginate @audits, theme: 'twitter-bootstrap-4' %>
+  <%== pagy_info(@pagy, item_name: t('misc.change').pluralize) %>
+  <%== pagy_bootstrap_nav(@pagy) %>
 <% end %>

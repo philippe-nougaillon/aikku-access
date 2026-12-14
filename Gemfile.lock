@@ -96,9 +96,6 @@ GEM
     bindex (0.8.1)
     bootsnap (1.26.0)
       msgpack (~> 1.5)
-    bootstrap4-kaminari-views (1.0.1)
-      kaminari (>= 0.13)
-      rails (>= 3.1)
     builder (3.3.0)
     capybara (3.40.0)
       addressable
@@ -188,18 +185,6 @@ GEM
       addressable (>= 2.8)
     jwt (3.3.0)
       base64
-    kaminari (1.2.2)
-      activesupport (>= 4.1.0)
-      kaminari-actionview (= 1.2.2)
-      kaminari-activerecord (= 1.2.2)
-      kaminari-core (= 1.2.2)
-    kaminari-actionview (1.2.2)
-      actionview
-      kaminari-core (= 1.2.2)
-    kaminari-activerecord (1.2.2)
-      activerecord
-      kaminari-core (= 1.2.2)
-    kaminari-core (1.2.2)
     langchainrb (0.13.5)
       baran (~> 0.1.9)
       colorize (~> 1.1.0)
@@ -452,7 +437,6 @@ DEPENDENCIES
   audited
   bcrypt (~> 3.1.7)
   bootsnap
-  bootstrap4-kaminari-views (~> 1.0)
   capybara
   cssbundling-rails
   csv (~> 3.3)
@@ -468,7 +452,6 @@ DEPENDENCIES
   jbuilder
   jsbundling-rails
   json (< 3.0)
-  kaminari (~> 1.2)
   langchainrb (~> 0.13.4)
   mailgun-ruby (~> 1.2)
   matrix (~> 0.4.2)

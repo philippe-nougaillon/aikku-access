@@ -95,9 +95,6 @@ gem "simple_calendar", "~> 3.0"
 gem "rqrcode", "~> 2.2"
 gem "mailgun-ruby", "~> 1.2"
 
-gem "kaminari", "~> 1.2"
-gem "bootstrap4-kaminari-views", "~> 1.0"
-
 gem "prawn", "~> 2.4"
 gem "prawn-table", "~> 0.2.2"
 gem "matrix", "~> 0.4.2"

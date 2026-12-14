@@ -161,6 +161,12 @@ class TablesControllerTest < ActionDispatch::IntegrationTest
     assert_includes Field.sommes, field
   end
 
+  test "should get logs paginated with pagy" do
+    get logs_table_url(id: @table_étude.slug)
+    assert_response :success
+    assert_select "turbo-frame#audit_frame"
+  end
+
   # test "should add field to table" do
   #   assert_difference("Field.count") do
   #     post table_fields_url(@table_étude), params: { field: { name: "Désignation", datatype: "string" } }

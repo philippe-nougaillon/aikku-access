@@ -31,17 +31,19 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
-      
+        uses: actions/checkout@v4
+
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: 4.0.2
-      
-      - name: Install dependencies
-        run: |
-          gem install bundler
-          bundle install
+          ruby-version: .ruby-version
+          bundler-cache: true
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
 
       - name: Set up database and run tests
         env:
@@ -52,15 +54,15 @@ jobs:
           PG_USER: postgres
         run: |
           bin/rails db:test:prepare
-          bin/rails test test/models/organisation_test.rb
+          bin/rails test
 
   build:
     runs-on: ubuntu-latest
     needs: test # Attend que les tests réussissent avant d'exécuter ce job
-    if: success() # Ne s'exécute que si les tests réussissent
+    if: success() && github.event_name == 'push' # Ne déploie que sur push après succès des tests
 
     steps:
-    - uses: actions/checkout@v4
-    - uses: hatchboxio/github-hatchbox-deploy-action@v2
-      with:
-        deploy_key: ${{ secrets.HATCHBOX_DEPLOY_KEY }}
+      - uses: actions/checkout@v4
+      - uses: hatchboxio/github-hatchbox-deploy-action@v2
+        with:
+          deploy_key: ${{ secrets.HATCHBOX_DEPLOY_KEY }}
